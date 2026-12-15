@@ -60,6 +60,59 @@ jobs:
           curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
           java -jar apktool.jar --version
 
+      - name: Replace unavailable private framework colours with local fallbacks
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          replacements = {
+              "Indigo_700": "#FF303F9F",
+              "Blue_800": "#FF1565C0",
+              "Blue_700": "#FF1976D2",
+              "Purple_700": "#FF7B1FA2",
+              "Purple_800": "#FF6A1B9A",
+              "Pink_800": "#FFAD1457",
+              "Pink_700": "#FFC2185B",
+              "Teal_800": "#FF00695C",
+              "Teal_700": "#FF00796B",
+              "Red_800": "#FFC62828",
+              "Red_700": "#FFD32F2F",
+              "accent_device_default_dark_60_percent_opacity": "#99000000",
+              "accent_device_default_light": "#FFFFFFFF",
+              "accent_device_default_dark": "#FF000000",
+              "accent_device_default_50": "#805F6368",
+              "accent_device_default_700": "#FF5F6368",
+              "accent_device_default": "#FF5F6368",
+          }
+
+          changed = []
+          for path in Path("English_901/res").rglob("*.xml"):
+              original = path.read_text(encoding="utf-8")
+              updated = original
+              for name, value in replacements.items():
+                  updated = re.sub(
+                      rf"@\\*android:color/{re.escape(name)}(?=[\\s<])",
+                      value,
+                      updated,
+                  )
+              if updated != original:
+                  path.write_text(updated, encoding="utf-8")
+                  changed.append(str(path))
+
+          if not changed:
+              raise SystemExit("No private framework colour references were replaced.")
+          print("Updated resource files:")
+          print("\\n".join(changed))
+          PY
+
+          echo "Checking that unavailable private framework colours are gone..."
+          if grep -RInE '@\\*android:color/(Indigo_700|Blue_800|Blue_700|Purple_700|Purple_800|Pink_800|Pink_700|Teal_800|Teal_700|Red_800|Red_700|accent_device_default)' English_901/res; then
+            echo "Unresolved private colour references remain."
+            exit 1
+          fi
+
       - name: Rebuild APK
         run: java -jar apktool.jar b English_901 -o app-unsigned.apk
 
