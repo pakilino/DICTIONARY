@@ -84,7 +84,7 @@ jobs:
 
           changed = []
           replaced = set()
-          pattern = re.compile(r"@\\*android:color/([A-Za-z0-9_]+)")
+          pattern = re.compile(r"@\*android:color/([A-Za-z0-9_]+)")
 
           def fallback(match):
               name = match.group(1)
