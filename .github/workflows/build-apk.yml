@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - "English_901/**"
+      - "English_901.zip"
+      - ".github/workflows/build-apk.yml"
 
 permissions:
   contents: read
@@ -16,23 +18,38 @@ jobs:
       - name: Check out recovery project
         uses: actions/checkout@v4
 
+      - name: Restore project from ZIP when needed
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -d "English_901" ] && [ -f "English_901.zip" ]; then
+            echo "Extracting English_901.zip..."
+            unzip -q English_901.zip
+          fi
+          if [ ! -d "English_901" ]; then
+            echo "::error::Neither English_901/ nor English_901.zip exists at the repository root. Add the recovered project before building."
+            exit 1
+          fi
+
       - name: Verify recovered project files
         shell: bash
         run: |
+          set -euo pipefail
           missing=0
           for item in apktool.yml AndroidManifest.xml; do
             if [ ! -f "English_901/$item" ]; then
-              echo "::error::Missing English_901/$item. Upload the extracted English_901 folder from English_901.zip to the repository root."
+              echo "::error::Missing English_901/$item"
               missing=1
             fi
           done
           for item in smali res assets; do
             if [ ! -d "English_901/$item" ]; then
-              echo "::error::Missing English_901/$item. Upload the extracted English_901 folder from English_901.zip to the repository root."
+              echo "::error::Missing English_901/$item"
               missing=1
             fi
           done
           if [ "$missing" -ne 0 ]; then
+            echo "::error::The archive must contain the complete decoded English_901 project folder."
             exit 1
           fi
           echo "Recovered APKTool project structure found."
