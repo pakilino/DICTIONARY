@@ -1,0 +1,68 @@
+name: Build recovered Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "English_901/**"
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out recovery project
+        uses: actions/checkout@v4
+
+      - name: Verify recovered project files
+        shell: bash
+        run: |
+          test -f English_901/apktool.yml
+          test -f English_901/AndroidManifest.xml
+          test -d English_901/smali
+          test -d English_901/res
+          test -d English_901/assets
+          echo "Recovered APKTool project structure found."
+
+      - name: Install Android build tools and APKTool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apktool apksigner zipalign
+
+      - name: Rebuild APK
+        run: apktool b English_901 -o app-unsigned.apk
+
+      - name: Align APK
+        run: zipalign -f -v 4 app-unsigned.apk app-aligned.apk
+
+      - name: Create temporary debug signing key
+        run: |
+          keytool -genkeypair -v \
+            -keystore debug-recovery.jks \
+            -storepass android \
+            -keypass android \
+            -alias recovery \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Dictionary Recovery, OU=Development, O=DICTIONARY, C=US"
+
+      - name: Sign APK
+        run: |
+          apksigner sign \
+            --ks debug-recovery.jks \
+            --ks-key-alias recovery \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --out English-Dictionary-recovery-debug.apk \
+            app-aligned.apk
+          apksigner verify --verbose English-Dictionary-recovery-debug.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: English-Dictionary-recovery-debug
+          path: English-Dictionary-recovery-debug.apk
+          if-no-files-found: error
+          retention-days: 14
