@@ -23,25 +23,31 @@ jobs:
         run: |
           set -euo pipefail
           if [ ! -d "English_901" ] && [ -f "English_901.zip" ]; then
-            echo "Extracting English_901.zip..."
             unzip -q English_901.zip
           fi
-          if [ ! -d "English_901" ]; then
-            echo "::error::Neither English_901/ nor English_901.zip exists at the repository root."
-            exit 1
-          fi
+          test -d English_901
 
       - name: Verify recovered project files
-        shell: bash
         run: |
           set -euo pipefail
-          for item in apktool.yml AndroidManifest.xml; do
-            test -f "English_901/$item" || { echo "::error::Missing English_901/$item"; exit 1; }
-          done
-          for item in smali res assets; do
-            test -d "English_901/$item" || { echo "::error::Missing English_901/$item"; exit 1; }
-          done
-          echo "Recovered APKTool project structure found."
+          test -f English_901/apktool.yml
+          test -f English_901/AndroidManifest.xml
+          test -d English_901/smali
+          test -d English_901/res
+          test -d English_901/assets
+          echo "Recovered project structure verified."
+
+      - name: Show unresolved framework colour references
+        shell: bash
+        run: |
+          echo "=== apktool.yml ==="
+          cat English_901/apktool.yml
+          echo "=== values-v31/colors.xml ==="
+          nl -ba English_901/res/values-v31/colors.xml | sed -n '1,100p'
+          echo "=== values-v34/colors.xml ==="
+          nl -ba English_901/res/values-v34/colors.xml | sed -n '1,100p'
+          echo "=== matching framework colour references ==="
+          grep -RInE 'android:color/(Indigo_700|Blue_800|Blue_700|Purple_700|Purple_800|Pink_800|Pink_700|Teal_800|Teal_700|Red_800|Red_700|accent_device_default)' English_901/res || true
 
       - name: Install Android build tools and Java
         run: |
