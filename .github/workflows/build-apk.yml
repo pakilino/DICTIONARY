@@ -27,7 +27,7 @@ jobs:
             unzip -q English_901.zip
           fi
           if [ ! -d "English_901" ]; then
-            echo "::error::Neither English_901/ nor English_901.zip exists at the repository root. Add the recovered project before building."
+            echo "::error::Neither English_901/ nor English_901.zip exists at the repository root."
             exit 1
           fi
 
@@ -35,32 +35,27 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          missing=0
           for item in apktool.yml AndroidManifest.xml; do
-            if [ ! -f "English_901/$item" ]; then
-              echo "::error::Missing English_901/$item"
-              missing=1
-            fi
+            test -f "English_901/$item" || { echo "::error::Missing English_901/$item"; exit 1; }
           done
           for item in smali res assets; do
-            if [ ! -d "English_901/$item" ]; then
-              echo "::error::Missing English_901/$item"
-              missing=1
-            fi
+            test -d "English_901/$item" || { echo "::error::Missing English_901/$item"; exit 1; }
           done
-          if [ "$missing" -ne 0 ]; then
-            echo "::error::The archive must contain the complete decoded English_901 project folder."
-            exit 1
-          fi
           echo "Recovered APKTool project structure found."
 
-      - name: Install Android build tools and APKTool
+      - name: Install Android build tools and Java
         run: |
           sudo apt-get update
-          sudo apt-get install -y apktool apksigner zipalign
+          sudo apt-get install -y openjdk-17-jre-headless apksigner zipalign curl
+          java -version
+
+      - name: Install current APKTool
+        run: |
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
+          java -jar apktool.jar --version
 
       - name: Rebuild APK
-        run: apktool b English_901 -o app-unsigned.apk
+        run: java -jar apktool.jar b English_901 -o app-unsigned.apk
 
       - name: Align APK
         run: zipalign -f -v 4 app-unsigned.apk app-aligned.apk
