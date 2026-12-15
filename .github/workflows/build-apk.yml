@@ -5,7 +5,6 @@ on:
   push:
     paths:
       - "English_901/**"
-      - ".github/workflows/build-apk.yml"
 
 permissions:
   contents: read
@@ -20,11 +19,22 @@ jobs:
       - name: Verify recovered project files
         shell: bash
         run: |
-          test -f English_901/apktool.yml
-          test -f English_901/AndroidManifest.xml
-          test -d English_901/smali
-          test -d English_901/res
-          test -d English_901/assets
+          missing=0
+          for item in apktool.yml AndroidManifest.xml; do
+            if [ ! -f "English_901/$item" ]; then
+              echo "::error::Missing English_901/$item. Upload the extracted English_901 folder from English_901.zip to the repository root."
+              missing=1
+            fi
+          done
+          for item in smali res assets; do
+            if [ ! -d "English_901/$item" ]; then
+              echo "::error::Missing English_901/$item. Upload the extracted English_901 folder from English_901.zip to the repository root."
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
           echo "Recovered APKTool project structure found."
 
       - name: Install Android build tools and APKTool
